@@ -39,10 +39,12 @@ function buildItemMesh(type) {
 }
 
 export class FoodItem {
-  constructor(scene, type, pos) {
+  constructor(scene, type, pos, minLevel = 1) {
     this.type = type;
     this.def = ITEM_DEFS[type];
+    this.minLevel = minLevel;
     this.collected = false;
+    this.active = true; // whether this item is "in play" for the current level
     this.basePos = pos.clone();
     this.mesh = buildItemMesh(type);
     this.mesh.position.copy(pos);
@@ -52,10 +54,18 @@ export class FoodItem {
     scene.add(this.mesh);
   }
 
+  // Rooms that unlock on later levels keep their food dormant (invisible, uncollectable,
+  // excluded from the "cleared the level" check) until the player actually reaches that level.
+  setActive(active) {
+    this.active = active;
+    this.mesh.visible = active && !this.collected;
+    if (!active) this.holdProgress = 0;
+  }
+
   // Advances idle animation and hold-to-eat progress. Returns 'collected' the frame it
   // finishes, 'inRange' while Bambi is standing on it but not done yet, else null.
   tick(dt, catPos) {
-    if (this.collected) return null;
+    if (!this.active || this.collected) return null;
 
     this.spin += dt * 1.4;
     this.mesh.rotation.y = this.spin;
@@ -84,5 +94,5 @@ export class FoodItem {
 }
 
 export function spawnItems(scene, itemSpawns) {
-  return itemSpawns.map((s) => new FoodItem(scene, s.type, s.pos));
+  return itemSpawns.map((s) => new FoodItem(scene, s.type, s.pos, s.minLevel || 1));
 }

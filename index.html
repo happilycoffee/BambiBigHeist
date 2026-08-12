@@ -35,18 +35,23 @@
 
       <div id="start-screen" class="overlay">
         <h1>🐾 BAMBI'S BIG HEIST 🐾</h1>
-        <p class="subtitle">Steal every scrap of food before the clock runs out or the human notices. Stand still on food to eat it — bigger scores take longer. Clear the place fast for a time bonus.</p>
+        <p class="subtitle">Steal every scrap of food before the clock runs out or the human notices. Stand still on food to eat it — bigger scores take longer. Clear the place fast for a time bonus. Survive 10 levels — a new human joins the household, and new rooms open up, every level.</p>
         <div class="item-legend">
           <div><span class="dot steak"></span> Steak — 1,250 pts</div>
           <div><span class="dot butter"></span> Butter — 1,000 pts</div>
           <div><span class="dot cheese"></span> Cheese — 750 pts</div>
         </div>
-        <div class="controls-legend">
+        <div class="controls-legend" id="desktop-controls-legend">
           <div><b>WASD</b> Move</div>
           <div><b>Mouse</b> Look (click+drag, or click to lock)</div>
           <div><b>Space</b> Jump</div>
           <div><b>Shift / Ctrl</b> Sneak</div>
           <div><b>Caps Lock</b> Sprint</div>
+        </div>
+        <div class="controls-legend hidden" id="touch-controls-legend">
+          <div><b>Joystick</b> Move</div>
+          <div><b>Drag screen</b> Look</div>
+          <div><b>Button</b> Jump</div>
         </div>
         <button id="start-btn">Sneak In</button>
       </div>
@@ -60,12 +65,17 @@
 
       <div id="win-screen" class="overlay hidden">
         <h1>CLEAN SWEEP!</h1>
-        <p>You stole every last bite — from both sets of eyes watching the place.</p>
+        <p id="win-message">You stole every last bite.</p>
         <div id="win-score">Final Score: 0</div>
         <button id="restart-btn-win">Play Again</button>
       </div>
 
       <div id="crosshair-hint" class="hidden">Click and drag to look around</div>
+
+      <div id="mobile-controls" class="hidden">
+        <div id="joystick-base"><div id="joystick-knob"></div></div>
+        <button id="jump-btn">JUMP</button>
+      </div>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

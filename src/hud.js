@@ -14,6 +14,7 @@ export class Hud {
     this.sneakingIndicator = document.getElementById('sneaking-indicator');
     this.gameoverTitleEl = document.getElementById('gameover-title');
     this.gameoverMessageEl = document.getElementById('gameover-message');
+    this.winMessageEl = document.getElementById('win-message');
     this.timerBox = document.getElementById('timer-box');
     this.levelToastEl = document.getElementById('level-toast');
     this._levelToastTimer = null;
@@ -85,7 +86,8 @@ export class Hud {
     this.gameoverScreen.classList.add('hidden');
   }
 
-  showWin(score, bonus = 0) {
+  showWin(score, bonus = 0, humanCount = 1) {
+    this.winMessageEl.textContent = `You stole every last bite — right under ${humanCount} pairs of eyes.`;
     this.winScoreEl.textContent = bonus > 0
       ? `Final Score: ${score.toLocaleString()} (includes +${bonus.toLocaleString()} time bonus)`
       : `Final Score: ${score.toLocaleString()}`;

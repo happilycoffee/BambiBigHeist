@@ -55,9 +55,44 @@ scene.add(fillLight);
 // ---------------- World ----------------
 const world = buildApartment(scene);
 const cat = new Cat(scene, world.catStart);
+
+// One human patrols from the start; up to 9 more join, one per level, cycling through
+// this pool of hand-verified routes (reused routes get staggered so they don't stack).
+const patrolPool = [
+  world.humanPatrol, world.humanPatrol2, world.humanPatrol3,
+  world.humanPatrol4, world.humanPatrol5, world.humanPatrol6,
+];
 const human1 = new Human(scene, world.humanPatrol);
-let human2 = null; // spawned when level 2 begins
 const humans = [human1];
+
+function addHuman() {
+  const idx = humans.length; // 0-based slot for the human about to be added
+  const waypoints = patrolPool[idx % patrolPool.length];
+  const human = new Human(scene, waypoints);
+  const reuseCount = Math.floor(idx / patrolPool.length);
+  if (reuseCount > 0) {
+    const offset = Math.floor((reuseCount * waypoints.length) / 2) % waypoints.length;
+    human.wpIndex = offset;
+    human.group.position.copy(waypoints[offset]);
+  }
+  humans.push(human);
+  return human;
+}
+
+const MAX_LEVEL = 10;
+const ROOM_UNLOCK_MESSAGES = {
+  3: 'The pantry is now stocked!',
+  5: 'The bathroom is unlocked!',
+  7: 'The laundry room is unlocked!',
+  9: 'The storage closet is unlocked!',
+};
+
+function levelTimeLimit(lvl) {
+  let t = 140 + (lvl - 1) * 15;
+  if (ROOM_UNLOCK_MESSAGES[lvl]) t += 25; // extra ground to cover on room-unlock levels
+  return t;
+}
+
 const items = spawnItems(scene, world.itemSpawns);
 
 function isCatHidden() {
@@ -70,48 +105,142 @@ function isCatHidden() {
   return false;
 }
 
-function resetItems() {
+// Rooms unlock progressively — their food stays dormant (invisible, uncollectable, and
+// excluded from the "cleared the level" check) until the player actually reaches that level.
+function activateItemsForLevel(lvl) {
   for (const item of items) {
     item.collected = false;
-    item.mesh.visible = true;
+    item.setActive(item.minLevel <= lvl);
   }
 }
+activateItemsForLevel(1); // gate level-3+ room items from the very first frame, not just on Start
 
 // ---------------- HUD ----------------
 const hud = new Hud();
 
 // ---------------- Input ----------------
-const input = { forward: false, back: false, left: false, right: false, sneak: false, sprint: false, jump: false };
+// moveForward/moveRight are the analog axes cat.js actually reads — keyboard always
+// drives them to -1/0/1, a touch joystick can drive them to anything in between.
+const input = {
+  forward: false, back: false, left: false, right: false,
+  moveForward: 0, moveRight: 0,
+  sneak: false, sprint: false, jump: false,
+};
+
+const keys = { forward: false, back: false, left: false, right: false };
+let joystickActive = false;
+
+function syncMoveAxesFromKeys() {
+  if (joystickActive) return; // the joystick has priority over stale keyboard state while touched
+  input.forward = keys.forward;
+  input.back = keys.back;
+  input.left = keys.left;
+  input.right = keys.right;
+  input.moveForward = (keys.forward ? 1 : 0) - (keys.back ? 1 : 0);
+  input.moveRight = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+}
 
 // Shift and Ctrl both sneak — Shift alone can get eaten by Windows' Sticky Keys after a
 // long hold, so Ctrl is there as a reliable fallback.
 window.addEventListener('keydown', (e) => {
   switch (e.code) {
-    case 'KeyW': case 'ArrowUp': input.forward = true; break;
-    case 'KeyS': case 'ArrowDown': input.back = true; break;
-    case 'KeyA': case 'ArrowLeft': input.left = true; break;
-    case 'KeyD': case 'ArrowRight': input.right = true; break;
+    case 'KeyW': case 'ArrowUp': keys.forward = true; break;
+    case 'KeyS': case 'ArrowDown': keys.back = true; break;
+    case 'KeyA': case 'ArrowLeft': keys.left = true; break;
+    case 'KeyD': case 'ArrowRight': keys.right = true; break;
     case 'ShiftLeft': case 'ShiftRight': case 'ControlLeft': case 'ControlRight': input.sneak = true; break;
     case 'CapsLock': input.sprint = true; break;
     case 'Space': input.jump = true; e.preventDefault(); break;
   }
+  syncMoveAxesFromKeys();
 });
 window.addEventListener('keyup', (e) => {
   switch (e.code) {
-    case 'KeyW': case 'ArrowUp': input.forward = false; break;
-    case 'KeyS': case 'ArrowDown': input.back = false; break;
-    case 'KeyA': case 'ArrowLeft': input.left = false; break;
-    case 'KeyD': case 'ArrowRight': input.right = false; break;
+    case 'KeyW': case 'ArrowUp': keys.forward = false; break;
+    case 'KeyS': case 'ArrowDown': keys.back = false; break;
+    case 'KeyA': case 'ArrowLeft': keys.left = false; break;
+    case 'KeyD': case 'ArrowRight': keys.right = false; break;
     case 'ShiftLeft': case 'ShiftRight': case 'ControlLeft': case 'ControlRight': input.sneak = false; break;
     case 'CapsLock': input.sprint = false; break;
     case 'Space': input.jump = false; break;
   }
+  syncMoveAxesFromKeys();
 });
 // If the window/tab loses focus mid-keypress, the matching keyup never fires — without
 // this the cat could get stuck sneaking (or moving) forever.
 window.addEventListener('blur', () => {
-  input.forward = input.back = input.left = input.right = input.sneak = input.sprint = input.jump = false;
+  keys.forward = keys.back = keys.left = keys.right = false;
+  input.sneak = input.sprint = input.jump = false;
+  joystickActive = false;
+  syncMoveAxesFromKeys();
 });
+
+// ---------------- Mobile touch controls (joystick + jump) ----------------
+const isTouchDevice = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+const mobileControls = document.getElementById('mobile-controls');
+if (isTouchDevice) {
+  mobileControls.classList.remove('hidden');
+  document.getElementById('desktop-controls-legend').classList.add('hidden');
+  document.getElementById('touch-controls-legend').classList.remove('hidden');
+}
+
+const joystickBase = document.getElementById('joystick-base');
+const joystickKnob = document.getElementById('joystick-knob');
+const JOYSTICK_RADIUS = 44; // px the knob can travel from center before clamping
+let joystickPointerId = null;
+let joystickCenter = { x: 0, y: 0 };
+
+function joystickMove(clientX, clientY) {
+  const dx = clientX - joystickCenter.x;
+  const dy = clientY - joystickCenter.y;
+  const dist = Math.hypot(dx, dy);
+  const clampedDist = Math.min(dist, JOYSTICK_RADIUS);
+  const angle = Math.atan2(dy, dx);
+  const kx = Math.cos(angle) * clampedDist;
+  const ky = Math.sin(angle) * clampedDist;
+  joystickKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+
+  input.moveRight = kx / JOYSTICK_RADIUS;
+  input.moveForward = -ky / JOYSTICK_RADIUS; // screen Y is inverted vs. "forward"
+}
+
+function joystickReset() {
+  joystickKnob.style.transform = 'translate(0px, 0px)';
+  joystickActive = false;
+  joystickPointerId = null;
+  syncMoveAxesFromKeys(); // falls back to (likely all-zero) keyboard state
+}
+
+joystickBase.addEventListener('pointerdown', (e) => {
+  if (gameState !== 'playing') return;
+  joystickActive = true;
+  joystickPointerId = e.pointerId;
+  const rect = joystickBase.getBoundingClientRect();
+  joystickCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  joystickBase.setPointerCapture(e.pointerId);
+  joystickMove(e.clientX, e.clientY);
+  e.preventDefault();
+});
+joystickBase.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== joystickPointerId) return;
+  joystickMove(e.clientX, e.clientY);
+  e.preventDefault();
+});
+function endJoystickTouch(e) {
+  if (e.pointerId !== joystickPointerId) return;
+  joystickReset();
+}
+joystickBase.addEventListener('pointerup', endJoystickTouch);
+joystickBase.addEventListener('pointercancel', endJoystickTouch);
+
+const jumpBtn = document.getElementById('jump-btn');
+jumpBtn.addEventListener('pointerdown', (e) => {
+  if (gameState !== 'playing') return;
+  input.jump = true;
+  e.preventDefault();
+});
+jumpBtn.addEventListener('pointerup', () => { input.jump = false; });
+jumpBtn.addEventListener('pointercancel', () => { input.jump = false; });
 
 // ---------------- Camera controller (mouse-look via pointer lock) ----------------
 let camYaw = Math.PI; // start facing into the apartment from the bedroom doorway
@@ -128,13 +257,15 @@ function lerpAngle(a, b, t) {
 }
 
 // Pointer Lock gives free-look without the cursor hitting the screen edge, but it's
-// blocked in some embedded/iframed contexts. Click-and-drag works everywhere as a
-// fallback, so mouse-look never silently does nothing.
+// blocked in some embedded/iframed contexts (and doesn't exist on touch at all).
+// Click-and-drag — via Pointer Events, so it doubles as touch-drag-to-look on mobile —
+// works everywhere as a fallback, so look controls never silently do nothing.
 let pointerLockSupported = true;
 let isDragLooking = false;
+let dragPointerId = null;
 
 function requestLock() {
-  if (!pointerLockSupported) return;
+  if (!pointerLockSupported || isTouchDevice) return; // pointer lock isn't meaningful on touch
   try {
     const result = canvas.requestPointerLock();
     if (result && typeof result.catch === 'function') {
@@ -145,18 +276,24 @@ function requestLock() {
   }
 }
 
-canvas.addEventListener('mousedown', () => {
-  if (gameState !== 'playing') return;
+canvas.addEventListener('pointerdown', (e) => {
+  if (gameState !== 'playing' || isDragLooking) return;
   if (document.pointerLockElement !== canvas) {
     requestLock();
     isDragLooking = true;
+    dragPointerId = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
     hud.hideCrosshairHint();
   }
 });
 
-window.addEventListener('mouseup', () => {
+function endCanvasDrag(e) {
+  if (e.pointerId !== dragPointerId) return;
   isDragLooking = false;
-});
+  dragPointerId = null;
+}
+window.addEventListener('pointerup', endCanvasDrag);
+window.addEventListener('pointercancel', endCanvasDrag);
 
 document.addEventListener('pointerlockerror', () => {
   pointerLockSupported = false;
@@ -170,18 +307,18 @@ document.addEventListener('pointerlockchange', () => {
   }
 });
 
-document.addEventListener('mousemove', (e) => {
+canvas.addEventListener('pointermove', (e) => {
   const locked = document.pointerLockElement === canvas;
-  if (!locked && !isDragLooking) return;
+  if (!locked && (!isDragLooking || e.pointerId !== dragPointerId)) return;
   camYaw -= e.movementX * SENSITIVITY;
   camPitch -= e.movementY * SENSITIVITY;
   camPitch = Math.max(-0.1, Math.min(0.95, camPitch));
 });
 
 function updateCamera(dt) {
-  // WASD eases the camera back to directly behind Bambi, so walls stop cutting across
-  // the view — mouse-drag temporarily overrides this so the player can still look around.
-  const moving = input.forward || input.back || input.left || input.right;
+  // WASD (or the touch joystick) eases the camera back to directly behind Bambi, so
+  // walls stop cutting across the view — dragging to look temporarily overrides this.
+  const moving = Math.abs(input.moveForward) > 0.01 || Math.abs(input.moveRight) > 0.01;
   if (moving && !isDragLooking) {
     const targetYaw = cat.facing + Math.PI;
     camYaw = lerpAngle(camYaw, targetYaw, 1 - Math.exp(-CAM_ALIGN_SPEED * dt));
@@ -215,7 +352,6 @@ let levelRemaining = 0; // seconds left on the clock for the current level
 // The clock counts down — run out and the human finishes up and heads back in, game over.
 // Whatever time is left when you clear a level converts to bonus points (linear, capped
 // at 0 — no penalty for cutting it close, just no bonus).
-const LEVEL_TIME_LIMIT = { 1: 140, 2: 175 };
 const TIME_BONUS_RATE = 15; // points per second left on the clock
 
 function computeTimeBonus(remainingSeconds) {
@@ -263,27 +399,26 @@ function endGame(reason, bonus = 0) {
     hud.showGameOver(score, 'OUT OF TIME!', 'The human finished dinner and is heading this way...');
     sfx.playTimeUp();
   } else {
-    hud.showWin(score, bonus);
+    hud.showWin(score, bonus, humans.length);
     sfx.playWin();
   }
 }
 
-function startLevel2(bonus) {
-  level = 2;
-  levelRemaining = LEVEL_TIME_LIMIT[2];
-  resetItems();
+function startNextLevel(bonus) {
+  level += 1;
+  levelRemaining = levelTimeLimit(level);
+  activateItemsForLevel(level);
+  addHuman();
 
-  human2 = new Human(scene, world.humanPatrol2);
-  humans.push(human2);
-
-  hud.showLevelToast(`+${bonus.toLocaleString()} TIME BONUS\nLEVEL 2 — Someone else is home now...`);
+  const roomMsg = ROOM_UNLOCK_MESSAGES[level] || 'Someone else is home now...';
+  hud.showLevelToast(`+${bonus.toLocaleString()} TIME BONUS\nLEVEL ${level} — ${roomMsg}`);
   sfx.playLevelUp();
 }
 
 function resetGame() {
   score = 0;
   level = 1;
-  levelRemaining = LEVEL_TIME_LIMIT[1];
+  levelRemaining = levelTimeLimit(1);
   hud.setScore(0);
   hud.setSuspicion(0);
   hud.setTimer(levelRemaining);
@@ -298,14 +433,13 @@ function resetGame() {
   wasGrounded = true;
   resetHuman(human1, world.humanPatrol);
 
-  if (human2) {
-    scene.remove(human2.group);
-    scene.remove(human2.visionCone);
-    humans.splice(humans.indexOf(human2), 1);
-    human2 = null;
+  for (const human of humans.slice(1)) {
+    scene.remove(human.group);
+    scene.remove(human.visionCone);
   }
+  humans.length = 1;
 
-  resetItems();
+  activateItemsForLevel(1);
 
   camYaw = Math.PI;
   camPitch = 0.28;
@@ -319,8 +453,9 @@ function resetGame() {
 document.getElementById('start-btn').addEventListener('click', () => {
   hud.hideStart();
   gameState = 'playing';
-  levelRemaining = LEVEL_TIME_LIMIT[1];
+  levelRemaining = levelTimeLimit(1);
   hud.setTimer(levelRemaining);
+  activateItemsForLevel(1);
   requestLock();
   hud.showCrosshairHint();
   music.start();
@@ -387,12 +522,12 @@ function tick() {
 
       if (caught) {
         endGame('caught');
-      } else if (items.every((it) => it.collected)) {
+      } else if (items.filter((it) => it.minLevel <= level).every((it) => it.collected)) {
         const bonus = computeTimeBonus(levelRemaining);
         score += bonus;
         hud.setScore(score);
-        if (level === 1) {
-          startLevel2(bonus);
+        if (level < MAX_LEVEL) {
+          startNextLevel(bonus);
         } else {
           endGame(null, bonus);
         }

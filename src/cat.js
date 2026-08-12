@@ -173,12 +173,14 @@ export class Cat {
     const forward = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw));
     const right = new THREE.Vector3(-forward.z, 0, forward.x);
 
-    let moveX = 0;
-    let moveZ = 0;
-    if (input.forward) { moveX += forward.x; moveZ += forward.z; }
-    if (input.back) { moveX -= forward.x; moveZ -= forward.z; }
-    if (input.right) { moveX += right.x; moveZ += right.z; }
-    if (input.left) { moveX -= right.x; moveZ -= right.z; }
+    // moveForward/moveRight are analog axes in [-1, 1] — main.js fills them in from
+    // either keyboard (always -1/0/1) or a touch joystick (any value in between, for
+    // partial-speed movement), so this code doesn't need to know which was used.
+    const fAxis = Math.max(-1, Math.min(1, input.moveForward || 0));
+    const rAxis = Math.max(-1, Math.min(1, input.moveRight || 0));
+
+    let moveX = forward.x * fAxis + right.x * rAxis;
+    let moveZ = forward.z * fAxis + right.z * rAxis;
 
     const len = Math.hypot(moveX, moveZ);
     this.isMoving = len > 0.001;
@@ -195,9 +197,10 @@ export class Cat {
     let nz = this.group.position.z;
 
     if (this.isMoving) {
+      const moveScale = Math.min(len, 1); // a lightly-pushed joystick moves slower, not instantly full speed
       moveX /= len;
       moveZ /= len;
-      const speed = this.isSneaking ? SNEAK_SPEED : (this.isSprinting ? SPRINT_SPEED : WALK_SPEED);
+      const speed = (this.isSneaking ? SNEAK_SPEED : (this.isSprinting ? SPRINT_SPEED : WALK_SPEED)) * moveScale;
       nx += moveX * speed * dt;
       nz += moveZ * speed * dt;
 
@@ -207,9 +210,9 @@ export class Cat {
       this.group.position.x = nx;
       this.group.position.z = nz;
 
-      // Backing up (S) is a true reverse — the cat keeps its current facing and just
-      // slides backward, instead of spinning around to face the direction it's walking.
-      if (!input.back) {
+      // Backing up is a true reverse — the cat keeps its current facing and just slides
+      // backward, instead of spinning around to face the direction it's walking.
+      if (fAxis >= -0.001) {
         const targetFacing = Math.atan2(moveX, moveZ);
         let diff = targetFacing - this.facing;
         diff = Math.atan2(Math.sin(diff), Math.cos(diff));

@@ -626,6 +626,17 @@ export function buildApartment(scene) {
       { type: 'steak', pos: new THREE.Vector3(12, 0.85, -6.3) }, // on the desk — needs a jump
       { type: 'cheese', pos: new THREE.Vector3(14.3, 1.3, -1.2) }, // on the filing cabinet — needs a jump
       { type: 'butter', pos: new THREE.Vector3(12, 0.5, -3.2) }, // on the ottoman — needs a jump
+      // Pantry — unlocked level 3
+      { type: 'steak', pos: new THREE.Vector3(9.9, 1.1, -9.5), minLevel: 3 }, // on the shelf
+      { type: 'cheese', pos: new THREE.Vector3(11.1, 1.1, -9.5), minLevel: 3 }, // on the shelf
+      // Bathroom — unlocked level 5
+      { type: 'butter', pos: new THREE.Vector3(-8.3, 0.95, 7.3), minLevel: 5 }, // on the sink
+      { type: 'cheese', pos: new THREE.Vector3(-7, 0.45, 9.5), minLevel: 5 }, // on the stool
+      // Laundry room — unlocked level 7
+      { type: 'cheese', pos: new THREE.Vector3(15.8, 0.95, -6.2), minLevel: 7 }, // on the washer
+      { type: 'steak', pos: new THREE.Vector3(16.6, 0.95, -6.2), minLevel: 7 }, // on the dryer
+      // Storage closet — unlocked level 9
+      { type: 'butter', pos: new THREE.Vector3(11.6, 1.2, 1.2), minLevel: 9 }, // on the stacked boxes
     ],
   };
 }

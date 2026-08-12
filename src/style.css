@@ -34,6 +34,7 @@ html, body {
   image-rendering: crisp-edges;
   display: block;
   cursor: crosshair;
+  touch-action: none;
 }
 
 #hud {
@@ -377,4 +378,68 @@ button:active {
   12% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   82% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   100% { opacity: 0; transform: translate(-50%, -50%) scale(0.95); }
+}
+
+/* ---------------- Mobile touch controls ---------------- */
+#mobile-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+#mobile-controls.hidden {
+  display: none;
+}
+
+#joystick-base {
+  position: absolute;
+  left: 28px;
+  bottom: 28px;
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: rgba(20, 14, 10, 0.55);
+  border: 3px solid rgba(244, 232, 208, 0.6);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+#joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin-left: -26px;
+  margin-top: -26px;
+  border-radius: 50%;
+  background: rgba(244, 197, 66, 0.85);
+  border: 2px solid #2a1a0a;
+  pointer-events: none;
+  will-change: transform;
+}
+
+#jump-btn {
+  position: absolute;
+  right: 32px;
+  bottom: 36px;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: rgba(244, 197, 66, 0.85);
+  border: 3px solid #2a1a0a;
+  color: #2a1a0a;
+  font-family: 'Courier New', monospace;
+  font-weight: bold;
+  font-size: 14px;
+  letter-spacing: 1px;
+  pointer-events: auto;
+  touch-action: none;
+  box-shadow: none;
+}
+
+#jump-btn:active {
+  background: rgba(255, 214, 104, 0.95);
+  transform: none;
 }
