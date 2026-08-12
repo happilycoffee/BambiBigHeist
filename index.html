@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bambi's Big Heist</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <div id="hud">
+        <div id="score-box">
+          <div id="score-label">SCORE</div>
+          <div id="score-value">0</div>
+        </div>
+        <div id="timer-box">
+          <div id="timer-label">TIME</div>
+          <div id="timer-value">0:00</div>
+        </div>
+        <div id="suspicion-box">
+          <div id="suspicion-label">SUSPICION</div>
+          <div id="suspicion-bar-track">
+            <div id="suspicion-bar-fill"></div>
+          </div>
+        </div>
+        <button id="mute-btn" title="Toggle music">🔊</button>
+      </div>
+
+      <div id="hidden-indicator" class="hidden">HIDDEN</div>
+      <div id="sneaking-indicator" class="hidden">SNEAKING</div>
+      <div id="level-toast" class="hidden"></div>
+
+      <div id="popup-layer"></div>
+
+      <div id="start-screen" class="overlay">
+        <h1>🐾 BAMBI'S BIG HEIST 🐾</h1>
+        <p class="subtitle">Steal every scrap of food before the clock runs out or the human notices. Stand still on food to eat it — bigger scores take longer. Clear the place fast for a time bonus.</p>
+        <div class="item-legend">
+          <div><span class="dot steak"></span> Steak — 1,250 pts</div>
+          <div><span class="dot butter"></span> Butter — 1,000 pts</div>
+          <div><span class="dot cheese"></span> Cheese — 750 pts</div>
+        </div>
+        <div class="controls-legend">
+          <div><b>WASD</b> Move</div>
+          <div><b>Mouse</b> Look (click+drag, or click to lock)</div>
+          <div><b>Space</b> Jump</div>
+          <div><b>Shift / Ctrl</b> Sneak</div>
+          <div><b>Caps Lock</b> Sprint</div>
+        </div>
+        <button id="start-btn">Sneak In</button>
+      </div>
+
+      <div id="gameover-screen" class="overlay hidden">
+        <h1 id="gameover-title">CAUGHT!</h1>
+        <p id="gameover-message">The human noticed you.</p>
+        <div id="final-score">Final Score: 0</div>
+        <button id="restart-btn">Try Again</button>
+      </div>
+
+      <div id="win-screen" class="overlay hidden">
+        <h1>CLEAN SWEEP!</h1>
+        <p>You stole every last bite — from both sets of eyes watching the place.</p>
+        <div id="win-score">Final Score: 0</div>
+        <button id="restart-btn-win">Play Again</button>
+      </div>
+
+      <div id="crosshair-hint" class="hidden">Click and drag to look around</div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
