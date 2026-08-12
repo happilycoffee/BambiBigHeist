@@ -1,7 +1,7 @@
 // Looping background music track (user-supplied clip).
 export class BackgroundMusic {
   constructor() {
-    this.audio = new Audio('/sfx/music.mp3');
+    this.audio = new Audio(`${import.meta.env.BASE_URL}sfx/music.mp3`);
     this.audio.loop = true;
     this.audio.volume = 0.3;
     this.muted = false;
@@ -34,7 +34,7 @@ const EATING_GAIN = 1.5;
 
 export class EatingSound {
   constructor() {
-    this.audio = new Audio('/sfx/eating.mp3');
+    this.audio = new Audio(`${import.meta.env.BASE_URL}sfx/eating.mp3`);
     this.audio.loop = true;
     this.muted = false;
     this._gainNode = null; // wired up lazily on first start(), needs a user gesture
